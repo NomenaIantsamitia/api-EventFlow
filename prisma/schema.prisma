@@ -3,12 +3,97 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   // url = env("DATABASE_URL")  ← À SUPPRIMER ou COMMENTER
 }
 
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  ORGANIZER
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING
+  INACTIVE
+  REJECTED
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  EXPIRED
+}
+
+enum EventType {
+  FREE
+  PAID
+}
+
 model User {
-  id    String @id @default(uuid())
-  name  String
-  email String @unique
+  id        String  @id @default(uuid())
+  name      String
+  email     String  @unique
+  password  String
+  role      Role    @default(ORGANIZER)
+  status    UserStatus @default(PENDING)
+  createdAt DateTime @default(now())
+
+  @@index([status])
+  events Event[] @relation("OrganizerEvents")
+
+}
+
+model Event {
+  id          String        @id @default(uuid())
+  title       String
+  description String?
+  location    String?
+  capacity    Int           @default(0)
+
+
+  startDate   DateTime
+  endDate     DateTime
+
+type  EventType @default(FREE)
+price Float?
+  status      EventStatus   @default(DRAFT)
+
+  organizerId String
+  organizer   User          @relation("OrganizerEvents", fields: [organizerId], references: [id])
+
+
+  sessions    Session[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([organizerId])
+  @@index([status])
+}
+
+model Session {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String?
+
+  // Horaires précis de cette session
+  startTime   DateTime
+  endTime     DateTime
+
+  // Informations supplémentaires utiles
+  location    String?   // Peut différer du lieu principal
+  speaker     String?
+  maxCapacity Int?      // Capacité spécifique à cette session
+  isCancelled Boolean   @default(false)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([eventId])
+  @@index([startTime])
 }
